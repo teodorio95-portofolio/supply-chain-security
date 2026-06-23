@@ -47,9 +47,18 @@ images — it's opt-in per pattern, never all-or-nothing.
 1. **Keys** (already generated): `cosign/cosign.pub` is committed; `cosign.key`
    is git-ignored (the private key never goes in the repo).
 2. **GitLab CI/CD variables** (Settings → CI/CD → Variables):
-   - `COSIGN_PRIVATE_KEY` = the contents of `cosign/cosign.key`
+   - `COSIGN_PRIVATE_KEY` = **base64** of `cosign/cosign.key` on a single line
+     (GitLab can't *mask* multi-line values, so we base64 it and decode in the
+     job). Produce + copy it with:
+     ```bash
+     base64 -i cosign/cosign.key | tr -d '\n' | pbcopy
+     ```
    - `COSIGN_PASSWORD` = *(empty — the demo key has no password)*
    - Registry creds (`CI_REGISTRY*`) are injected by GitLab automatically.
+
+   > Prefer not to base64? Use a **File**-type variable holding the raw key
+   > instead, and change the job to `cosign sign --key "$COSIGN_PRIVATE_KEY"`
+   > (File-type vars can't be masked, only protected).
 3. Push → the pipeline builds, SBOMs, signs and verifies the image.
 
 > Regenerate keys anytime with `cosign generate-key-pair` (run with
