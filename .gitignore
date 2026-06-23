@@ -1,0 +1,10 @@
+# NEVER commit the private signing key — it goes in a GitLab CI/CD variable.
+cosign/cosign.key
+*.key
+*.pem
+
+# build / scan artifacts
+image.ref
+sbom.spdx.json
+*.tar
+.DS_Store

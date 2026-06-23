@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "SonarSource.sonarlint-vscode",
+    "usernamehw.errorlens",
+    "streetsidesoftware.code-spell-checker",
+    "redhat.vscode-yaml",
+    "exiasr.hadolint",
+    "DavidAnson.vscode-markdownlint",
+    "ms-kubernetes-tools.vscode-kubernetes-tools",
+    "GitLab.gitlab-workflow"
+  ]
+}

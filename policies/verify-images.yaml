@@ -1,0 +1,37 @@
+# Kyverno verifyImages — admit a pod only if its images (matching OUR registry)
+# are signed by our cosign key. Scoped via imageReferences, so upstream images
+# (juice-shop, nginx, kyverno, argocd, ...) are NOT affected.
+#
+# Starts in Audit (reports only). Flip failureAction to Enforce to actually block
+# unsigned images. Targets Kyverno 1.18 (the version installed in project #1).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-signatures
+  annotations:
+    policies.kyverno.io/title: Verify Image Signatures (cosign)
+    policies.kyverno.io/category: Supply Chain
+spec:
+  rules:
+    - name: verify-our-images-are-signed
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      verifyImages:
+        # ONLY images from our registry are checked; everything else is allowed.
+        - imageReferences:
+            - "registry.gitlab.com/teodorio95/supply-chain-security*"
+          failureAction: Audit
+          required: true
+          mutateDigest: true
+          verifyDigest: true
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    publicKeys: |-
+                      -----BEGIN PUBLIC KEY-----
+                      MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQlV4G1x1C/C74Myi/qDzV4M2kPBP
+                      SgaI4P1yDEHw1UBqDq37O1FvLjta4TXKnyQZRxxKEoympu0SZhZWLzSEjw==
+                      -----END PUBLIC KEY-----
