@@ -1,0 +1,4 @@
+# Free, open-source model-security scanners used by `make scan`.
+#   pip install -r models/requirements.txt
+modelscan>=0.8
+picklescan>=0.0.21

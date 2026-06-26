@@ -2,11 +2,11 @@
 
 > Project **#3** of the DevSecOps portfolio: prove that **only images we built
 > and signed** can run in the cluster. Build → SBOM → **sign (cosign)** → push →
-> **verify at admission (Kyverno)**.
+> **verify at admission (Kyverno)**. The same chain is extended to **AI models**.
 
 This is the supply-chain half of "shift everywhere". Project #2 gates the *code*;
 this gates the *artifact* — defending against a tampered image, a compromised
-registry, or a typosquatted base.
+registry, or a typosquatted base — and now also a malicious **model** file.
 
 ## The chain
 
@@ -41,6 +41,39 @@ So our images must be signed by our key, while `juice-shop`, `nginx`, `kyverno`,
 `argocd` and any other upstream image are **unaffected**. You can later add
 entries to verify trusted third parties by *their* keys, or allowlist specific
 images — it's opt-in per pattern, never all-or-nothing.
+
+## Extending the chain to AI models
+
+A model you download (Hugging Face, an MLflow registry, a teammate's `.pkl`) is
+**just another artifact** — and a more dangerous one: many model formats embed
+**arbitrary code that runs the moment you load them**. A pickle with a malicious
+`__reduce__` executes on `pickle.load()`; the same applies to `torch.load`, Keras
+`.h5` Lambda layers, and more. So the supply-chain question is identical: *can I
+prove this exact model came from a trusted source, unaltered and free of
+executable payloads, before I load it?*
+
+This repo answers it by reusing the **same chain** — build → scan → sign → verify
+— for models, with the same cosign key, runnable **locally and offline** via the
+`Makefile`:
+
+```bash
+make models   # build a benign + a deliberately MALICIOUS demo artifact
+make scan     # modelscan + picklescan -> flags the malicious pickle
+make sign     # cosign sign-blob (by digest) -> artifacts/benign.pkl.bundle
+make verify   # cosign verify-blob -> proof the model is ours, before loading
+```
+
+| Step | Image (existing) | Model (new) |
+|------|------------------|-------------|
+| Inventory / scan | syft SBOM | **modelscan + picklescan** (unsafe-code scan) |
+| Sign | `cosign sign` (image digest) | **`cosign sign-blob`** (file digest) |
+| Verify | `cosign verify` / Kyverno admission | **`cosign verify-blob`** before load |
+
+The deliberately malicious artifact ([models/build_models.py](models/build_models.py))
+is the Juice Shop of this repo: it exists **only to be caught by the scanners**
+and is never loaded. See [docs/ai-supply-chain.md](docs/ai-supply-chain.md) for
+the threat model and how this maps to projects #6 (mcp-security-toolkit) and #7
+(ai-security-lab).
 
 ## Setup
 
@@ -95,20 +128,26 @@ kubectl run upstream --image=nginx
 
 ```
 supply-chain-security/
-├── .gitlab-ci.yml           # build -> sbom -> sign -> verify
-├── app/                     # the tiny image we sign
+├── Makefile                  # local model demo: build -> scan -> sign -> verify
+├── .gitlab-ci.yml            # image pipeline: build -> sbom -> sign -> verify
+├── app/                      # the tiny image we sign
 │   ├── Dockerfile
 │   └── index.html
+├── models/                   # AI model supply-chain demo (free, offline)
+│   ├── build_models.py       # benign + deliberately-malicious demo artifacts
+│   └── requirements.txt      # modelscan + picklescan
 ├── cosign/
-│   └── cosign.pub           # public key (private key is git-ignored / a CI var)
+│   └── cosign.pub            # public key (private key is git-ignored / a CI var)
 ├── policies/
-│   └── verify-images.yaml   # Kyverno verifyImages (scoped, Audit)
+│   └── verify-images.yaml    # Kyverno verifyImages (scoped, Audit)
 └── docs/
-    └── supply-chain.md      # concepts: SBOM, signing, attestation, SLSA
+    ├── supply-chain.md       # concepts: SBOM, signing, attestation, SLSA
+    └── ai-supply-chain.md    # the same chain, applied to AI models
 ```
 
 ## ⚠️ Note
 
 The committed key is a **demo key with no password** — fine for a lab/portfolio,
 not for production. In a real setup use a password-protected or KMS-backed key
-(or keyless/OIDC), and rotate regularly.
+(or keyless/OIDC), and rotate regularly. The malicious model artifact is built
+locally for scanning only — **never `pickle.load()` an untrusted model**.
