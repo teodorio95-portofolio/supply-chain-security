@@ -8,3 +8,6 @@ image.ref
 sbom.spdx.json
 *.tar
 .DS_Store
+
+# AI-model demo outputs (built by `make models`)
+artifacts/
